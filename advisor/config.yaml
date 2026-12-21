@@ -41,6 +41,11 @@ strategies:
     name: "MA 골든정렬"
     long_name: "5/20/60/120/240 정배열"
     group: B
+  # Group C — 레짐 기반 방향 ETF (상승→레버리지 / 하락→인버스)
+  - id: direction_etf
+    name: "방향 ETF"
+    long_name: "레짐 기반 KODEX 레버리지/인버스"
+    group: C
 
 # Phase 1: 모든 전략 균등가중 (Phase 2에서 백테스트 CAGR/Sharpe 기반으로 대체)
 initial_score_uniform: 1.0
@@ -93,6 +98,11 @@ regime_fit:
     uptrend:        0.90
     sideways:       1.20
     downtrend:      1.00
+  direction_etf:
+    uptrend_strong: 1.40
+    uptrend:        1.20
+    sideways:       0.00
+    downtrend:      1.50
 
 # 시장 레짐 판정 파라미터
 # 사용자 매매 철학: MA 세트 5/21/65/248/744 — 200선 대신 248선으로 레짐 판정

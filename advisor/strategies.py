@@ -274,6 +274,58 @@ def check_ma_golden_align(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.Data
     return sorted(out, key=lambda x: -x[1])
 
 
+# ────────────────────────── Group C: 레짐 기반 방향 ETF ──────────────────────────
+
+ETF_LEVERAGE = "122630"   # KODEX 레버리지 (KOSPI200 2배 롱)
+ETF_INVERSE  = "114800"   # KODEX 인버스  (KOSPI200 숏)
+
+
+def check_direction_etf(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFrame, as_of) -> list[tuple[str, float, dict]]:
+    """레짐 기반 방향 ETF 매수.
+      K200 > MA248 (상승)          → KODEX 레버리지 매수
+      K200 < MA248 (하락)          → KODEX 인버스  매수 (지수 하락 시 상승)
+      |K200/MA248 - 1| < 2% (횡보) → 신호 X
+    """
+    out = []
+    if len(k200) < 248:
+        return out
+    C = k200["close"].astype(float)
+    ma248 = C.rolling(248).mean().iloc[-1]
+    last_c = float(C.iloc[-1])
+    if ma248 <= 0 or np.isnan(ma248):
+        return out
+    pct = last_c / float(ma248) - 1
+
+    # 20일 기울기 (추세 가속 확인용)
+    r20_k200 = (C.iloc[-1] / C.iloc[-21] - 1) if len(C) >= 21 else 0.0
+
+    if pct > 0.02:
+        code, name = ETF_LEVERAGE, "KODEX 레버리지"
+        direction = "상승"
+    elif pct < -0.02:
+        code, name = ETF_INVERSE, "KODEX 인버스"
+        direction = "하락"
+    else:
+        return out  # 횡보 ±2% 는 X
+
+    # snap 에 ETF 코드가 존재해야 매수 가능
+    if code not in snap.index:
+        return out
+
+    # 스코어: 레짐 이탈 폭 × 추세 가속 가중
+    accel = 1.0 + (abs(r20_k200) * 0.5 if (direction == "상승") == (r20_k200 > 0) else -0.2)
+    score = max(abs(pct) * accel, 0.0)
+
+    out.append((code, float(score), {
+        "조건": f"K200 {direction} 레짐 ({pct * 100:+.2f}%)",
+        "K200": f"{last_c:.2f}",
+        "MA248": f"{float(ma248):.2f}",
+        "K200 20일": f"{r20_k200 * 100:+.2f}%",
+        "방향": direction,
+    }))
+    return out
+
+
 # ────────────────────────── 레지스트리 ──────────────────────────
 
 STRATEGY_CHECKS: dict[str, Callable] = {
@@ -286,4 +338,5 @@ STRATEGY_CHECKS: dict[str, Callable] = {
     "darvas":          check_darvas,
     "connors":         check_connors,
     "ma_golden_align": check_ma_golden_align,
+    "direction_etf":   check_direction_etf,
 }

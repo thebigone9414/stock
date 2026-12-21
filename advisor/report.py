@@ -75,8 +75,23 @@ def format_report(
             f"[신호 {tag} {s.signal_count}건 · fit×{s.regime_fit:.2f}]"
         )
     lines.append("")
-    lines.append(
-        "⚠️ 수동 매매 지원용. 매수 결정·수량·시점은 반드시 본인 판단."
-    )
+    # 레짐별 경고 톤
+    is_inverse = (w.top1_code == "114800")      # KODEX 인버스
+    is_leverage = (w.top1_code == "122630")     # KODEX 레버리지
+
+    if is_inverse:
+        lines.append("📉 하락 베팅: KODEX 인버스는 KOSPI200 하락 시 상승.")
+        lines.append("   변동성 큰 상품이므로 사이즈·손절 기준 꼭 세팅.")
+    elif is_leverage:
+        lines.append("📈 상승 베팅: KODEX 레버리지는 KOSPI200 2배 추종.")
+        lines.append("   변동성 큰 상품이므로 사이즈·손절 기준 꼭 세팅.")
+    elif sel.regime.label == "downtrend":
+        lines.append("⚠️ 하락장 (KOSPI200 < MA248).")
+        lines.append("   추세 전략 신호는 '베이스 효과'에 의한 일시적 돌파일 수 있음.")
+        lines.append("   매수 신중히 — 현금 비중 유지 권고.")
+    elif sel.regime.label == "sideways":
+        lines.append("ℹ️ 횡보장. 포지션 사이즈 축소 권고.")
+    lines.append("")
+    lines.append("⚠️ 수동 매매 지원용. 매수 결정·수량·시점은 반드시 본인 판단.")
 
     return "\n".join(lines)
