@@ -108,8 +108,8 @@ def check_momentum(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFrame, 
 
 # ────────────────────────── Group B: 복잡 조건 포팅 ──────────────────────────
 
-def _k200_market_up(k200: pd.DataFrame, period: int = 200) -> bool:
-    """KOSPI200 종가 > period-MA 인지"""
+def _k200_market_up(k200: pd.DataFrame, period: int = 248) -> bool:
+    """KOSPI200 종가 > period-MA 인지 (기본 248선)"""
     if len(k200) < period:
         return True  # 데이터 부족 시 보수적으로 up
     ma = k200["close"].rolling(period).mean().iloc[-1]
@@ -120,7 +120,7 @@ def check_canslim(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFrame, a
     """CANSLIM 간소판: N(52주 신고가 근처) · S(거래량) · L(60일 +30% RS) · M(시장 상승)
     원본은 재무(EPS/ROE) 필요하지만 engine_v3 panel 재무 없음 → 가격·거래량 기반으로 간소화."""
     out = []
-    market_up = _k200_market_up(k200, period=200)
+    market_up = _k200_market_up(k200, period=248)
     if not market_up:
         return out  # M 실패: 시장 하락장이면 매수 없음
     for code, row in snap.iterrows():
@@ -190,9 +190,9 @@ def check_sepa(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFrame, as_o
 
 
 def check_darvas(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFrame, as_of) -> list[tuple[str, float, dict]]:
-    """Darvas Box: 좁은 20일 박스(<15%) 상단 돌파 + 거래량 1.5배 + KOSPI200 > MA60"""
+    """Darvas Box: 좁은 20일 박스(<15%) 상단 돌파 + 거래량 1.5배 + KOSPI200 > MA65"""
     out = []
-    if not _k200_market_up(k200, period=60):
+    if not _k200_market_up(k200, period=65):
         return out
     for code, row in snap.iterrows():
         g = panel.loc[code]
@@ -226,9 +226,9 @@ def _rsi_connors(series: pd.Series, period: int = 2) -> pd.Series:
 
 
 def check_connors(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFrame, as_of) -> list[tuple[str, float, dict]]:
-    """Connors RSI(2) < 10 + KOSPI200 > MA200 (장기 상승장에서만 역추세 매수)"""
+    """Connors RSI(2) < 10 + KOSPI200 > MA248 (장기 상승장에서만 역추세 매수)"""
     out = []
-    if not _k200_market_up(k200, period=200):
+    if not _k200_market_up(k200, period=248):
         return out
     for code, row in snap.iterrows():
         g = panel.loc[code]

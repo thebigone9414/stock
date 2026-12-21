@@ -39,7 +39,7 @@ def format_report(
         f"■ 시장 레짐: {r.describe()}"
     )
     lines.append(
-        f"  KOSPI200 {r.k200_close:.2f} / MA200 {r.k200_ma:.2f} ({r.pct_above_ma:+.2f}%)"
+        f"  KOSPI200 {r.k200_close:.2f} / MA248 {r.k200_ma:.2f} ({r.pct_above_ma:+.2f}%)"
     )
     lines.append(
         f"  20일 변동성 rank {r.vol_rank_pct:.0f}p"

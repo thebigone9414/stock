@@ -95,9 +95,10 @@ regime_fit:
     downtrend:      1.00
 
 # 시장 레짐 판정 파라미터
+# 사용자 매매 철학: MA 세트 5/21/65/248/744 — 200선 대신 248선으로 레짐 판정
 regime:
-  k200_ma_period: 200
-  k200_strong_above_pct: 5.0   # K200 close / MA200 - 1 > 5% → uptrend_strong
+  k200_ma_period: 248
+  k200_strong_above_pct: 5.0   # K200 close / MA248 - 1 > 5% → uptrend_strong
   vol_window: 20
   # 20일 수익률 표준편차 백분위
   vol_high_pct: 75             # ≥75p → high volatility
