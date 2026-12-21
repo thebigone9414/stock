@@ -1,0 +1,132 @@
+# advisor 설정 (Phase 1)
+# 평일 20:00 KST 에 돌려 1 종목만 텔레그램 추천
+
+strategies:
+  # 전략 ID는 report·점수·레짐 매핑의 key 로 고정
+  # Group A — engine_v3 panel 위 직접 체크 (watchlist 필요 없음, KOSPI200+KOSDAQ150 유니버스)
+  - id: ma_cross
+    name: "MA 골든크로스"
+    long_name: "MA 5/20 골든크로스"
+    group: A
+  - id: rsi
+    name: "RSI 역추세"
+    long_name: "RSI(14) < 30 반등"
+    group: A
+  - id: volume_breakout
+    name: "거래량 돌파"
+    long_name: "거래량·가격 동시 돌파"
+    group: A
+  - id: momentum
+    name: "모멘텀"
+    long_name: "20일 수익률 상위"
+    group: A
+  # Group B — 포팅한 룰 (SEPA·CANSLIM 등 복잡 조건)
+  - id: canslim
+    name: "CANSLIM"
+    long_name: "CANSLIM (N·S·L·M)"
+    group: B
+  - id: sepa
+    name: "SEPA"
+    long_name: "Minervini SEPA / VCP"
+    group: B
+  - id: darvas
+    name: "달바스 박스"
+    long_name: "Darvas Box 돌파"
+    group: B
+  - id: connors
+    name: "연커스 RSI"
+    long_name: "Connors RSI(2) < 10"
+    group: B
+  - id: ma_golden_align
+    name: "MA 골든정렬"
+    long_name: "5/20/60/120/240 정배열"
+    group: B
+
+# Phase 1: 모든 전략 균등가중 (Phase 2에서 백테스트 CAGR/Sharpe 기반으로 대체)
+initial_score_uniform: 1.0
+
+# 레짐 적합도 — (전략 × 레짐) 가중
+# 레짐: uptrend_strong / uptrend / sideways / downtrend
+regime_fit:
+  canslim:
+    uptrend_strong: 1.30
+    uptrend:        1.10
+    sideways:       0.60
+    downtrend:      0.20
+  sepa:
+    uptrend_strong: 1.30
+    uptrend:        1.10
+    sideways:       0.60
+    downtrend:      0.20
+  momentum:
+    uptrend_strong: 1.20
+    uptrend:        1.10
+    sideways:       0.80
+    downtrend:      0.40
+  darvas:
+    uptrend_strong: 1.20
+    uptrend:        1.10
+    sideways:       0.70
+    downtrend:      0.40
+  ma_cross:
+    uptrend_strong: 1.10
+    uptrend:        1.10
+    sideways:       0.90
+    downtrend:      0.60
+  ma_golden_align:
+    uptrend_strong: 1.20
+    uptrend:        1.10
+    sideways:       0.80
+    downtrend:      0.50
+  volume_breakout:
+    uptrend_strong: 1.10
+    uptrend:        1.00
+    sideways:       0.90
+    downtrend:      0.60
+  rsi:
+    uptrend_strong: 0.60
+    uptrend:        0.80
+    sideways:       1.20
+    downtrend:      1.10
+  connors:
+    uptrend_strong: 0.70
+    uptrend:        0.90
+    sideways:       1.20
+    downtrend:      1.00
+
+# 시장 레짐 판정 파라미터
+regime:
+  k200_ma_period: 200
+  k200_strong_above_pct: 5.0   # K200 close / MA200 - 1 > 5% → uptrend_strong
+  vol_window: 20
+  # 20일 수익률 표준편차 백분위
+  vol_high_pct: 75             # ≥75p → high volatility
+  vol_low_pct: 25              # ≤25p → low volatility
+
+# 선정 로직
+selection:
+  final_score_formula: "backtest * regime_fit"
+  # 동점 시 tiebreaker 순서: 당일 신호 종목 수 많은 전략 → 같으면 id 사전순
+  tiebreak:
+    - count_desc
+    - id_asc
+
+# 유니버스 / 데이터
+universe:
+  # 유니버스: KOSPI200 + KOSDAQ150 (data/kospi200_cache.json, kosdaq150_cache.json)
+  sources:
+    - data/kospi200_cache.json
+    - data/kosdaq150_cache.json
+  min_close_price: 2000        # 2000원 미만 종목 제외
+  min_avg_volume_20d: 50000    # 20일 평균 거래량 5만주 미만 제외
+
+data:
+  ohlcv_gz: engine_v3/stockdata/ohlcv.csv.gz
+  k200_csv: engine_v3/k200.csv
+  panel_cache: engine_v3/stockdata/panel.pkl
+
+# 리포트
+report:
+  title_prefix: "[종목 추천]"
+  # 전략 순위를 메시지에 상위 몇 개까지 노출
+  top_strategy_display: 5

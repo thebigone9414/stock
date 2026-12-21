@@ -1,0 +1,102 @@
+name: advisor (daily pick)
+
+on:
+  schedule:
+    # 평일 20:10 KST = UTC 11:10 (월~금)
+    - cron: '10 11 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '실행 모드'
+        required: true
+        type: choice
+        default: recommend
+        options:
+          - recommend         # datafeed + recommend + telegram + commit
+          - dry_run           # datafeed + recommend --dry-run (텔레그램 X)
+          - datafeed_only     # 데이터 보강만
+          - check_env         # 환경 점검만
+      as_of:
+        description: '기준일 YYYY-MM-DD (비우면 최신)'
+        required: false
+        default: ''
+
+concurrency:
+  group: advisor
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  advisor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID:   ${{ secrets.TELEGRAM_CHAT_ID }}
+      LOG_LEVEL: INFO
+      # workflow_dispatch 가 아니면 inputs.mode 가 없음 → recommend 로 기본
+      MODE: ${{ github.event.inputs.mode || 'recommend' }}
+      AS_OF: ${{ github.event.inputs.as_of || '' }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 2
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r engine_v3/requirements.txt
+          pip install pykrx
+
+      - name: Datafeed (최신 영업일까지 pykrx 백필)
+        if: env.MODE == 'recommend' || env.MODE == 'dry_run' || env.MODE == 'datafeed_only'
+        run: |
+          python -m advisor.datafeed
+
+      - name: Check env
+        if: env.MODE == 'check_env'
+        run: |
+          python -m advisor check-env
+
+      - name: Recommend (텔레그램 전송)
+        if: env.MODE == 'recommend'
+        run: |
+          ARGS=""
+          if [ -n "$AS_OF" ]; then ARGS="--as-of $AS_OF"; fi
+          python -m advisor recommend $ARGS
+
+      - name: Dry-run (stdout 만)
+        if: env.MODE == 'dry_run'
+        run: |
+          ARGS="--dry-run"
+          if [ -n "$AS_OF" ]; then ARGS="$ARGS --as-of $AS_OF"; fi
+          python -m advisor recommend $ARGS
+
+      - name: Commit data updates
+        if: env.MODE == 'recommend' || env.MODE == 'datafeed_only'
+        run: |
+          git config user.email "noreply@anthropic.com"
+          git config user.name  "Claude"
+          for p in engine_v3/stockdata/ohlcv.csv.gz engine_v3/k200.csv; do
+            if [ -e "$p" ]; then git add "$p" 2>/dev/null || true; fi
+          done
+          if git diff --cached --quiet; then
+            echo "no data changes"
+          else
+            git commit -m "data: advisor datafeed ${{ env.MODE }} $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            for i in 1 2 3; do
+              git pull --rebase origin dev && git push origin dev && break
+              echo "push retry $i"; sleep 3
+            done
+          fi
