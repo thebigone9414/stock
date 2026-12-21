@@ -308,21 +308,27 @@ def check_direction_etf(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFr
     else:
         return out  # 횡보 ±2% 는 X
 
-    # snap 에 ETF 코드가 존재해야 매수 가능
-    if code not in snap.index:
+    # ETF 는 가격 필터(2000원)에 안 걸리도록 snap 대신 panel 직접 조회
+    all_codes = panel.index.get_level_values("code").unique()
+    if code not in all_codes:
         return out
+    etf_last = panel.loc[code].iloc[-1]
+    etf_price = float(etf_last["C"]) if not np.isnan(etf_last["C"]) else None
 
     # 스코어: 레짐 이탈 폭 × 추세 가속 가중
     accel = 1.0 + (abs(r20_k200) * 0.5 if (direction == "상승") == (r20_k200 > 0) else -0.2)
     score = max(abs(pct) * accel, 0.0)
 
-    out.append((code, float(score), {
+    meta = {
         "조건": f"K200 {direction} 레짐 ({pct * 100:+.2f}%)",
         "K200": f"{last_c:.2f}",
         "MA248": f"{float(ma248):.2f}",
         "K200 20일": f"{r20_k200 * 100:+.2f}%",
         "방향": direction,
-    }))
+    }
+    if etf_price is not None:
+        meta["ETF 종가"] = f"{etf_price:,.0f}원"
+    out.append((code, float(score), meta))
     return out
 
 
