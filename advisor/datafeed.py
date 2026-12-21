@@ -1,8 +1,11 @@
 """
-advisor 전용 pykrx 데이터 백필
+advisor 전용 FinanceDataReader 데이터 백필
 
 engine_v3/stockdata/ohlcv.csv.gz 와 engine_v3/k200.csv 를
-패널 마지막 날짜 다음 영업일부터 어제까지 pykrx 로 채운다.
+패널 마지막 날짜 다음 영업일부터 어제까지 FDR 로 채운다.
+
+pykrx 1.2.10 이 KRX 응답 포맷 변경 미대응으로 '시가/고가/저가/종가' KeyError
+를 내는 상태라 FDR (finance-datareader) 를 1차 수집 소스로 사용한다.
 
 실행:
   python -m advisor.datafeed              # panel last_date 다음부터 어제까지
@@ -30,7 +33,7 @@ EXTRA_CODES = {"122630": "KODEX 레버리지", "114800": "KODEX 인버스"}
 
 OHLCV_GZ = ROOT / "engine_v3" / "stockdata" / "ohlcv.csv.gz"
 K200_CSV = ROOT / "engine_v3" / "k200.csv"
-K200_INDEX_CODE = "1028"  # pykrx KOSPI200 지수 코드
+K200_INDEX_CODE = "KS200"  # FDR KOSPI200 지수 심볼
 
 
 def load_universe() -> dict[str, str]:
@@ -60,45 +63,63 @@ def _business_days(start: date, end: date) -> list[date]:
     return out
 
 
-def fetch_day_universe(d: date, universe: dict[str, str]) -> pd.DataFrame:
-    """특정일 KOSPI/KOSDAQ 전종목 OHLCV 중 유니버스만."""
-    from pykrx import stock
-    ymd = d.strftime("%Y%m%d")
+def _fdr(symbol: str, start: date, end: date):
+    """FDR DataReader 호출, 실패시 None. end 는 포함(+1일로 넣어 inclusive)."""
+    import FinanceDataReader as fdr
+    try:
+        df = fdr.DataReader(symbol, start, end + timedelta(days=1))
+    except Exception as e:
+        logger.warning(f"  FDR {symbol} 실패: {type(e).__name__}: {e}")
+        return None
+    if df is None or len(df) == 0:
+        return None
+    # FDR 컬럼: Open, High, Low, Close, Volume, Change
+    df = df.reset_index()
+    df.columns = [c.lower() for c in df.columns]
+    if "date" not in df.columns:
+        # 첫 컬럼이 날짜
+        df = df.rename(columns={df.columns[0]: "date"})
+    df["date"] = pd.to_datetime(df["date"])
+    return df
+
+
+def fetch_universe_range(universe: dict[str, str], start: date, end: date) -> pd.DataFrame:
+    """유니버스 전종목에 대해 FDR 로 start~end 범위 OHLCV 수집."""
     pieces = []
-    for market in ("KOSPI", "KOSDAQ"):
-        try:
-            df = stock.get_market_ohlcv(ymd, market=market)
-        except Exception as e:
-            logger.exception(f"pykrx get_market_ohlcv {market} {ymd} 실패: {e}")
+    total = len(universe)
+    for i, (code, name) in enumerate(universe.items(), 1):
+        df = _fdr(code, start, end)
+        if df is None:
             continue
-        if df is None or df.empty:
+        # 영업일만 (volume>0 이거나 open/close 존재)
+        df = df[df["date"].dt.weekday < 5]
+        if "open" not in df.columns or "close" not in df.columns:
             continue
-        df = df.reset_index().rename(columns={
-            "티커": "code",
-            "시가": "open", "고가": "high", "저가": "low", "종가": "close",
-            "거래량": "volume",
-        })
-        df["code"] = df["code"].astype(str).str.zfill(6)
-        df = df[df["code"].isin(universe)]
-        pieces.append(df[["code", "open", "high", "low", "close", "volume"]])
+        df["code"] = code
+        df["name"] = name
+        cols = ["code", "name", "date", "open", "high", "low", "close", "volume"]
+        for c in cols:
+            if c not in df.columns:
+                df[c] = 0
+        pieces.append(df[cols])
+        if i % 50 == 0 or i == total:
+            logger.info(f"  수집 진행 {i}/{total}")
     if not pieces:
         return pd.DataFrame()
     out = pd.concat(pieces, ignore_index=True)
-    out["date"] = pd.Timestamp(d)
-    out["name"] = out["code"].map(universe).fillna("")
-    return out[["code", "name", "date", "open", "high", "low", "close", "volume"]]
+    # 숫자 컬럼 int 강제 안 함 — ohlcv.csv.gz 는 float 허용
+    return out
 
 
 def fetch_k200_range(start: date, end: date) -> pd.DataFrame:
-    """KOSPI200 지수 OHLC 범위 조회."""
-    from pykrx import stock
-    df = stock.get_index_ohlcv(start.strftime("%Y%m%d"), end.strftime("%Y%m%d"), K200_INDEX_CODE)
-    if df is None or df.empty:
+    """KOSPI200 지수 OHLC 범위 조회 (FDR)."""
+    df = _fdr(K200_INDEX_CODE, start, end)
+    if df is None:
         return pd.DataFrame()
-    df = df.reset_index().rename(columns={
-        "날짜": "date", "시가": "open", "고가": "high", "저가": "low", "종가": "close",
-    })
-    df["date"] = pd.to_datetime(df["date"])
+    df = df[df["date"].dt.weekday < 5]
+    for c in ("open", "high", "low", "close"):
+        if c not in df.columns:
+            df[c] = df.get("close", 0)
     return df[["date", "open", "high", "low", "close"]].sort_values("date")
 
 
@@ -173,23 +194,15 @@ def main(argv=None) -> int:
         logger.info(f"nothing to fetch: start {start} > end {end}")
         return 0
 
-    bdays = _business_days(start, end)
-    logger.info(f"datafeed: {start} ~ {end}  영업일 {len(bdays)}일")
+    logger.info(f"datafeed: {start} ~ {end}  (FDR 범위 수집)")
 
     universe = load_universe()
     logger.info(f"universe: {len(universe)}종목")
 
-    # 종목 OHLCV 일별 수집
-    all_pieces = []
-    for d in bdays:
-        df = fetch_day_universe(d, universe)
-        if df.empty:
-            logger.info(f"  {d}: 데이터 없음 (공휴일 가능성)")
-            continue
-        logger.info(f"  {d}: {len(df)}종목 수집")
-        all_pieces.append(df)
-    if all_pieces:
-        new_ohlcv = pd.concat(all_pieces, ignore_index=True)
+    # 종목 OHLCV 범위 수집 (symbol × range)
+    new_ohlcv = fetch_universe_range(universe, start, end)
+    if not new_ohlcv.empty:
+        logger.info(f"  종목 수집 완료: {len(new_ohlcv)}행 ({new_ohlcv['code'].nunique()}종목)")
         write_ohlcv_merge(new_ohlcv)
     else:
         logger.warning("종목 OHLCV 수집 0건")
@@ -199,6 +212,8 @@ def main(argv=None) -> int:
     if not k200.empty:
         logger.info(f"  k200: {len(k200)}일 수집")
         write_k200_merge(k200)
+    else:
+        logger.warning("K200 지수 수집 0건")
 
     # panel.pkl 재빌드
     rebuild_panel()

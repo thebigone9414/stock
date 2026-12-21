@@ -57,7 +57,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install -r engine_v3/requirements.txt
-          pip install pykrx
+          pip install finance-datareader
 
       - name: Datafeed (최신 영업일까지 pykrx 백필)
         if: env.MODE == 'recommend' || env.MODE == 'dry_run' || env.MODE == 'datafeed_only'
