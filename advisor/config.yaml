@@ -60,10 +60,14 @@ scoring:
     max_hold:    30              # 30일 만기
     cost:        0.0023          # 매수 0.015% + 매도 0.215%
   weights:
-    winrate:          0.50       # 승률 (핵심)
-    expectancy:       0.20       # 기대값 (평균 수익률)
-    trade_count_norm: 0.20       # 거래 빈도 (복리 효과)
-    mdd_penalty:      -0.10      # MDD 큰 전략 감점
+    # 사용자 지침: "승률과 빈도가 중요해... 그래야 복리 효과로 돈이 많이 불어나겠지"
+    # 복리 복합 지표 compound = winrate × trade_count_norm (곱셈) → 지배 가중
+    # 둘 중 하나만 높으면 다른 값에 깎여 전체 점수 낮게 — "둘 다 중요"를 정확히 반영
+    compound:         0.40       # 승률 × 빈도 복합 (복리의 핵심)
+    winrate:          0.25       # 승률 보강 (심리적 안정)
+    trade_count_norm: 0.15       # 빈도 보강
+    expectancy:       0.15       # 기대값 (평균 수익률)
+    mdd_penalty:     -0.05       # MDD 큰 전략 약한 감점
 
 # 레짐 적합도 — (전략 × 레짐) 가중
 # 레짐: uptrend_strong / uptrend / sideways / downtrend

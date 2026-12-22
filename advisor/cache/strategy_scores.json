@@ -1,15 +1,16 @@
 {
-  "generated_at": "2026-12-22T01:53:53.386402",
+  "generated_at": "2026-12-22T02:59:24.300171",
   "rule_note": "+15% 익절 / -5% 손절 / 30일 만기",
   "weights_note": "winrate 중심 (사용자 룰)",
   "meta": {
     "start_date": "2024-01-01",
     "cost": 0.0023,
     "weights": {
-      "winrate": 0.5,
-      "expectancy": 0.2,
-      "trade_count_norm": 0.2,
-      "mdd_penalty": -0.1
+      "compound": 0.4,
+      "winrate": 0.25,
+      "trade_count_norm": 0.15,
+      "expectancy": 0.15,
+      "mdd_penalty": -0.05
     }
   },
   "strategies": {
@@ -28,7 +29,7 @@
       "pct_timeout": 0.009690528290090653,
       "pct_stop": 0.5142231947483589,
       "pct_win_tp": 0.1959987496092529,
-      "score": 0.33431506378416703
+      "score": 0.32240508278895175
     },
     "rsi": {
       "strategy_id": "rsi",
@@ -45,7 +46,7 @@
       "pct_timeout": 0.008014247551202136,
       "pct_stop": 0.5707925200356189,
       "pct_win_tp": 0.14203027604630455,
-      "score": 0.24602539101187837
+      "score": 0.2345811327408534
     },
     "volume_breakout": {
       "strategy_id": "volume_breakout",
@@ -62,7 +63,7 @@
       "pct_timeout": 0.020137299771167048,
       "pct_stop": 0.6592677345537757,
       "pct_win_tp": 0.18352402745995422,
-      "score": 0.2701862830833705
+      "score": 0.2978208621025959
     },
     "momentum": {
       "strategy_id": "momentum",
@@ -79,7 +80,7 @@
       "pct_timeout": 0.021616947686986597,
       "pct_stop": 0.6975789018590575,
       "pct_win_tp": 0.18655425853869434,
-      "score": 0.27593578399886154
+      "score": 0.30647987682679595
     },
     "canslim": {
       "strategy_id": "canslim",
@@ -96,7 +97,7 @@
       "pct_timeout": 0.0,
       "pct_stop": 0.6607538802660754,
       "pct_win_tp": 0.18237250554323725,
-      "score": 0.1845735796882499
+      "score": 0.17070455017283798
     },
     "sepa": {
       "strategy_id": "sepa",
@@ -113,7 +114,7 @@
       "pct_timeout": 0.008865248226950355,
       "pct_stop": 0.5212765957446809,
       "pct_win_tp": 0.22872340425531915,
-      "score": 0.3253341176073439
+      "score": 0.23519284861669576
     },
     "darvas": {
       "strategy_id": "darvas",
@@ -130,7 +131,7 @@
       "pct_timeout": 0.04072790294627383,
       "pct_stop": 0.5641247833622184,
       "pct_win_tp": 0.19150779896013864,
-      "score": 0.18422530682637664
+      "score": 0.15341665507099483
     },
     "connors": {
       "strategy_id": "connors",
@@ -147,7 +148,7 @@
       "pct_timeout": 0.0,
       "pct_stop": 0.42775393419170243,
       "pct_win_tp": 0.03801348865726548,
-      "score": 0.35625743038607344
+      "score": 0.4329928067524073
     },
     "ma_golden_align": {
       "strategy_id": "ma_golden_align",
@@ -164,7 +165,7 @@
       "pct_timeout": 0.0017417267977108733,
       "pct_stop": 0.5289873102761881,
       "pct_win_tp": 0.16471759144065687,
-      "score": 0.2665608735123708
+      "score": 0.2884909848207701
     },
     "direction_etf": {
       "strategy_id": "direction_etf",
@@ -181,7 +182,7 @@
       "pct_timeout": 0.3333333333333333,
       "pct_stop": 0.4444444444444444,
       "pct_win_tp": 0.2222222222222222,
-      "score": 0.4231373952923745
+      "score": 0.2479086020248364
     }
   }
 }

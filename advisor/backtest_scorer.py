@@ -122,12 +122,15 @@ def score_strategies(metrics_list: list[StrategyMetrics], weights: dict) -> dict
     expec_n = norm01(expecs)
     count_n = norm01(counts)
     mdd_n = norm01(mdds)
+    # 복리 복합: 승률 × 거래빈도 — 둘 중 하나라도 낮으면 전체가 낮음
+    compound_n = winrate_n * count_n
 
     scores = (
-        weights.get("winrate",          0.50) * winrate_n
-      + weights.get("expectancy",       0.20) * expec_n
-      + weights.get("trade_count_norm", 0.20) * count_n
-      + weights.get("mdd_penalty",     -0.10) * mdd_n
+        weights.get("compound",         0.40) * compound_n
+      + weights.get("winrate",          0.25) * winrate_n
+      + weights.get("trade_count_norm", 0.15) * count_n
+      + weights.get("expectancy",       0.15) * expec_n
+      + weights.get("mdd_penalty",     -0.05) * mdd_n
     )
     # 거래 0 인 전략은 0 점수
     for i, m in enumerate(metrics_list):
