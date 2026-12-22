@@ -54,12 +54,17 @@ def cmd_recommend(args) -> int:
         logger.info("dry-run: 텔레그램 전송 생략")
         return 0
 
-    # 텔레그램 전송
+    # 텔레그램 전송 — advisor 는 KIS 불필요하므로 환경변수만 직접 읽음
+    # (config.settings.Settings 은 KIS 필드를 필수로 요구해 ValidationError 유발)
+    import os
+    bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID")
+    if not bot_token or not chat_id:
+        logger.error("TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 환경변수 없음")
+        return 1
     try:
-        from config.settings import get_settings
-        from utils.notifier import Notifier
-        settings = get_settings()
-        notifier = Notifier.from_settings(settings)
+        from utils.notifier import Notifier, TelegramNotifier
+        notifier = Notifier(telegram=TelegramNotifier(bot_token, chat_id))
         notifier.notify(msg)
         logger.info("텔레그램 전송 완료")
         return 0
