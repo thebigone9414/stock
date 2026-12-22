@@ -73,6 +73,49 @@ def cmd_recommend(args) -> int:
         return 1
 
 
+def cmd_backtest_refresh(args) -> int:
+    """9전략 × 3년 백테스트 → strategy_scores.json 생성"""
+    from advisor.backtest_runner import DEFAULT_COST, DEFAULT_START, run_all_backtests
+    from advisor.backtest_scorer import (
+        compute_metrics, save_strategy_scores, score_strategies,
+    )
+    from advisor.common import CACHE_DIR
+
+    cfg = load_config()
+    bt_cfg = cfg.get("scoring", {}).get("backtest", {})
+    start_date = args.start or bt_cfg.get("start_date", DEFAULT_START)
+    cost = float(bt_cfg.get("cost", DEFAULT_COST))
+
+    logger.info(f"▶ 백테스트 refresh start={start_date} cost={cost}")
+    results = run_all_backtests(start_date=start_date, cost=cost)
+
+    # 전략별 메트릭
+    metrics_list = []
+    for strategy_id, trades in results.items():
+        m = compute_metrics(strategy_id, trades)
+        metrics_list.append(m)
+        logger.info(
+            f"  {strategy_id:18s}  trades={m.num_trades:5d}  "
+            f"win={m.winrate * 100:5.1f}%  avg={m.avg_ret * 100:+5.2f}%  "
+            f"TP={m.pct_win_tp * 100:4.1f}%  stop={m.pct_stop * 100:4.1f}%  "
+            f"CAGR={m.cagr_approx * 100:+6.1f}%  MDD={m.mdd * 100:+6.1f}%"
+        )
+
+    weights = cfg.get("scoring", {}).get("weights", {})
+    scores = score_strategies(metrics_list, weights)
+    # 정렬 출력
+    for sid, sc in sorted(scores.items(), key=lambda x: -x[1]):
+        logger.info(f"  score  {sid:18s}  {sc:.3f}")
+
+    out_path = CACHE_DIR / "strategy_scores.json"
+    save_strategy_scores(
+        out_path, metrics_list, scores,
+        meta={"start_date": start_date, "cost": cost, "weights": weights},
+    )
+    logger.info(f"저장: {out_path}")
+    return 0
+
+
 def cmd_check_env(args) -> int:
     """환경 점검"""
     import os
@@ -114,6 +157,10 @@ def main(argv=None) -> int:
 
     e = sub.add_parser("check-env", help="환경·데이터 점검")
     e.set_defaults(func=cmd_check_env)
+
+    b = sub.add_parser("backtest-refresh", help="3년 백테스트 돌려 strategy_scores.json 생성")
+    b.add_argument("--start", type=str, default=None, help="시작일 YYYY-MM-DD (기본 2024-01-01)")
+    b.set_defaults(func=cmd_backtest_refresh)
 
     args = p.parse_args(argv)
     return args.func(args)

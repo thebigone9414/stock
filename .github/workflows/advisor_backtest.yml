@@ -1,0 +1,72 @@
+name: advisor backtest refresh
+
+on:
+  schedule:
+    # 일요일 20:00 KST = UTC 11:00 일요일
+    - cron: '0 11 * * 0'
+  workflow_dispatch:
+    inputs:
+      start:
+        description: '백테스트 시작일 YYYY-MM-DD (비우면 config 기본값 2024-01-01)'
+        required: false
+        default: ''
+
+concurrency:
+  group: advisor-backtest
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 2
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r engine_v3/requirements.txt
+          pip install finance-datareader
+
+      - name: Datafeed (최신 영업일까지)
+        run: |
+          python -m advisor.datafeed
+
+      - name: Backtest refresh
+        env:
+          START: ${{ github.event.inputs.start || '' }}
+        run: |
+          ARGS=""
+          if [ -n "$START" ]; then ARGS="--start $START"; fi
+          python -m advisor backtest-refresh $ARGS
+
+      - name: Commit updates
+        run: |
+          git config user.email "noreply@anthropic.com"
+          git config user.name  "Claude"
+          for p in engine_v3/stockdata/ohlcv.csv.gz engine_v3/k200.csv advisor/cache/strategy_scores.json; do
+            if [ -e "$p" ]; then git add "$p" 2>/dev/null || true; fi
+          done
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "data: advisor backtest refresh $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            for i in 1 2 3; do
+              git pull --rebase origin dev && git push origin dev && break
+              echo "push retry $i"; sleep 3
+            done
+          fi

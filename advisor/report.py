@@ -72,7 +72,7 @@ def format_report(
         tag = "O" if s.has_signal else "X"
         lines.append(
             f"  {i}위 {s.name:12s}  점수 {s.final:.3f}  "
-            f"[신호 {tag} {s.signal_count}건 · fit×{s.regime_fit:.2f}]"
+            f"[신호 {tag} {s.signal_count}건 · bt {s.backtest:.2f} · fit×{s.regime_fit:.2f}]"
         )
     lines.append("")
     # 레짐별 경고 톤

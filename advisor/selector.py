@@ -12,6 +12,7 @@ from typing import Optional
 
 from loguru import logger
 
+from advisor.common import CACHE_DIR
 from advisor.market_regime import Regime
 from advisor.signal_collector import StrategyCandidates
 
@@ -48,27 +49,45 @@ class SelectionResult:
         return ""
 
 
+def _load_backtest_scores() -> tuple[dict[str, float], dict]:
+    """advisor/cache/strategy_scores.json 에서 백테스트 점수 로드.
+    없으면 ({}, {}) — 그 경우 initial_score_uniform fallback"""
+    from advisor.backtest_scorer import load_strategy_scores
+    return load_strategy_scores(CACHE_DIR / "strategy_scores.json")
+
+
 def select(
     results: list[StrategyCandidates],
     regime: Regime,
     cfg: dict,
 ) -> SelectionResult:
-    """전 전략 결과와 레짐으로 1 전략 pick"""
+    """전 전략 결과와 레짐으로 1 전략 pick
+
+    backtest_score = cache 에 있으면 그 값, 없으면 initial_score_uniform
+    regime_fit    = cfg['regime_fit'][strategy_id][regime.label]
+    final         = backtest_score × regime_fit × (당일 신호 유무)
+    """
     rfit = cfg.get("regime_fit", {})
-    bt_uniform = cfg.get("initial_score_uniform", 1.0)
+    uniform = cfg.get("initial_score_uniform", 1.0)
+    bt_scores, bt_meta = _load_backtest_scores()
+    if bt_scores:
+        logger.info(f"select: 백테스트 점수 cache 로드 ({bt_meta.get('generated_at', '')})")
+    else:
+        logger.info("select: 백테스트 cache 없음 → 균등가중 fallback")
 
     scores: list[StrategyScore] = []
     for sc in results:
         fit_map = rfit.get(sc.strategy_id, {})
         fit = float(fit_map.get(regime.label, 1.0))
-        final = bt_uniform * fit if sc.has_signal else 0.0
+        bt = float(bt_scores.get(sc.strategy_id, uniform))
+        final = bt * fit if sc.has_signal else 0.0
         top1 = sc.top1
         scores.append(StrategyScore(
             strategy_id=sc.strategy_id,
             name=sc.name,
             long_name=sc.long_name,
             group=sc.group,
-            backtest=bt_uniform,
+            backtest=bt,
             regime_fit=fit,
             has_signal=sc.has_signal,
             signal_count=len(sc.candidates),

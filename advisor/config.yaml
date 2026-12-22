@@ -47,8 +47,23 @@ strategies:
     long_name: "레짐 기반 KODEX 레버리지/인버스"
     group: C
 
-# Phase 1: 모든 전략 균등가중 (Phase 2에서 백테스트 CAGR/Sharpe 기반으로 대체)
+# 균등가중 fallback (strategy_scores.json 없을 때 사용)
 initial_score_uniform: 1.0
+
+# Phase 2: 사용자 룰 (+15%/-5%/30d 단기 복리) 기반 백테스트 점수 가중치
+# "수익률보다 승률 중요" → winrate 50%, 거래빈도 20%, 기대값 20%, MDD 패널티 10%
+scoring:
+  backtest:
+    start_date: "2024-01-01"     # 3년 백테스트 시작일
+    take_profit: 0.15            # +15% 익절
+    stop_loss:   0.05            # -5% 손절
+    max_hold:    30              # 30일 만기
+    cost:        0.0023          # 매수 0.015% + 매도 0.215%
+  weights:
+    winrate:          0.50       # 승률 (핵심)
+    expectancy:       0.20       # 기대값 (평균 수익률)
+    trade_count_norm: 0.20       # 거래 빈도 (복리 효과)
+    mdd_penalty:      -0.10      # MDD 큰 전략 감점
 
 # 레짐 적합도 — (전략 × 레짐) 가중
 # 레짐: uptrend_strong / uptrend / sideways / downtrend
