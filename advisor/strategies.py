@@ -226,10 +226,8 @@ def _rsi_connors(series: pd.Series, period: int = 2) -> pd.Series:
 
 
 def check_connors(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFrame, as_of) -> list[tuple[str, float, dict]]:
-    """Connors RSI(2) < 10 + KOSPI200 > MA248 (장기 상승장에서만 역추세 매수)"""
+    """Connors RSI(2) < 10 + C > MA248 — 시장 필터 제거 (종목별 추세로 충분)"""
     out = []
-    if not _k200_market_up(k200, period=248):
-        return out
     for code, row in snap.iterrows():
         g = panel.loc[code]
         if len(g) < 20:
@@ -242,7 +240,7 @@ def check_connors(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFrame, a
             continue
         score = 10 - rsi2
         out.append((code, float(score), {
-            "조건": "Connors RSI(2) < 10 + C>MA248 + 시장↑",
+            "조건": "Connors RSI(2) < 10 + C>MA248",
             "rsi2": round(rsi2, 2),
             "C/ma248": f"{row['C'] / row['ma248'] * 100:.1f}%",
         }))

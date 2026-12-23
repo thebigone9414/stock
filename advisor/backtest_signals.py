@@ -151,7 +151,7 @@ def signals_darvas(x: pd.DataFrame, mkt_up: np.ndarray) -> dict:
 
 
 def signals_connors(x: pd.DataFrame, mkt_up: np.ndarray) -> dict:
-    """Connors RSI(2) < 10 + C > MA248 + 시장 상승"""
+    """Connors RSI(2) < 10 + C > MA248 — 시장 필터 제거 (종목별 추세로 충분)"""
     C = x["C"]
     delta = C.diff()
     gain = delta.clip(lower=0).ewm(alpha=0.5, adjust=False).mean()
@@ -159,7 +159,7 @@ def signals_connors(x: pd.DataFrame, mkt_up: np.ndarray) -> dict:
     rs = gain / loss.replace(0, np.nan)
     rsi2 = (100 - 100 / (1 + rs)).fillna(50).values
     C_arr = C.values; ma248 = x["ma248"].values
-    ent = _b(rsi2 < 10) & _b(C_arr > ma248) & _b(mkt_up)
+    ent = _b(rsi2 < 10) & _b(C_arr > ma248)
     ent = ent & ~_b(np.roll(ent, 1))
     ex = _b(rsi2 > 65)
     return _common_rules(x, ent, ex)
