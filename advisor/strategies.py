@@ -15,6 +15,87 @@ import numpy as np
 import pandas as pd
 
 
+# ────────────────────────── 테스타 눌림목 매매법 (5/25/75) ──────────────────────────
+
+def check_testa(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFrame, as_of) -> list[tuple[str, float, dict]]:
+    """테스타 눌림목 매매
+
+    매수:
+      - 5MA > 25MA > 75MA (정배열)
+      - 75MA 머리가 위 (10일 전보다 위)
+      - 전일 C < 5MA, 당일 C >= 5MA (5일선 위로 복귀 마감)
+    손절가: 전일까지 5일 저가 (눌림 저점)
+    익절가: C + 3×(C - 손절가) — 손익비 1:3
+    """
+    out = []
+    for code in snap.index:
+        g = panel.loc[code]
+        if len(g) < 80:
+            continue
+        C = g["C"]
+        L = g["L"]
+        ma5 = C.rolling(5, min_periods=1).mean()
+        ma25 = C.rolling(25, min_periods=1).mean()
+        ma75 = C.rolling(75, min_periods=1).mean()
+
+        c_t = C.iloc[-1]; c_t1 = C.iloc[-2]
+        ma5_t = ma5.iloc[-1]; ma5_t1 = ma5.iloc[-2]
+        ma25_t = ma25.iloc[-1]
+        ma75_t = ma75.iloc[-1]
+        ma75_t10 = ma75.iloc[-11] if len(ma75) > 10 else np.nan
+
+        if any(np.isnan(v) for v in [ma5_t, ma5_t1, ma25_t, ma75_t, ma75_t10]):
+            continue
+        # 1) 정배열
+        if not (ma5_t > ma25_t > ma75_t):
+            continue
+        # 2) 75MA 머리 위
+        if not (ma75_t > ma75_t10):
+            continue
+        # 3) 5일선 위로 복귀 마감
+        if not (c_t1 < ma5_t1 and c_t >= ma5_t):
+            continue
+
+        # 손절가 = 전일까지 5일 저가 (눌림 저점)
+        stop = float(L.iloc[-6:-1].min()) if len(L) >= 6 else float(L.iloc[-5:].min())
+        if stop >= c_t:
+            continue
+        risk = c_t - stop
+
+        # 최종 익절가: 손익비 1:3
+        final_target = c_t + 3 * risk
+        final_target = min(final_target, c_t * 1.40)
+        final_target = max(final_target, c_t * 1.05)
+        rr = (final_target - c_t) / risk
+
+        # 1차 익절 (절반): 직전 고점 (= 왼쪽 벽) — 최근 60일 최고 종가
+        H = g["H"]
+        hh60 = float(H.iloc[-61:-1].max()) if len(H) >= 61 else float(H.iloc[-30:-1].max() if len(H) > 30 else c_t * 1.10)
+        # 매수가 위에 있어야 유효. 아니면 최종의 절반 지점으로 대체
+        if hh60 > c_t * 1.02:
+            half_target = hh60
+            half_source = "직전 고점(60일)"
+        else:
+            half_target = c_t + 1.5 * risk
+            half_source = "1:1.5 (고점 없음)"
+        # 최종 익절보다 위면 보정
+        half_target = min(half_target, final_target)
+
+        ma75_up_pct = (ma75_t / ma75_t10 - 1)
+        score = rr + max(ma75_up_pct, 0) * 2
+
+        out.append((code, float(score), {
+            "조건": "테스타: 5>25>75 + 75↑ + 5일선 복귀",
+            "매수가": f"{c_t:,.0f}",
+            "손절가": f"{stop:,.0f}  ({(stop / c_t - 1) * 100:+.1f}%)",
+            "1차 익절(½)": f"{half_target:,.0f}  ({(half_target / c_t - 1) * 100:+.1f}%)  ← {half_source}",
+            "최종 익절": f"{final_target:,.0f}  ({(final_target / c_t - 1) * 100:+.1f}%)  ← 손익비 1:{rr:.1f}",
+            "75MA↑": f"{ma75_up_pct * 100:+.2f}%",
+            "매매팁": "1차 익절 시 절반 매도 → 나머지는 최종 익절까지 보유",
+        }))
+    return sorted(out, key=lambda x: -x[1])
+
+
 # ────────────────────────── Group A: 가벼운 당일 조건 ──────────────────────────
 
 def check_ma_cross(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFrame, as_of) -> list[tuple[str, float, dict]]:
@@ -333,6 +414,7 @@ def check_direction_etf(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFr
 # ────────────────────────── 레지스트리 ──────────────────────────
 
 STRATEGY_CHECKS: dict[str, Callable] = {
+    "testa":           check_testa,
     "ma_cross":        check_ma_cross,
     "rsi":             check_rsi,
     "volume_breakout": check_volume_breakout,

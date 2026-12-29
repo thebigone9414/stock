@@ -2,50 +2,23 @@
 # 평일 20:00 KST 에 돌려 1 종목만 텔레그램 추천
 
 strategies:
-  # 전략 ID는 report·점수·레짐 매핑의 key 로 고정
-  # Group A — engine_v3 panel 위 직접 체크 (watchlist 필요 없음, KOSPI200+KOSDAQ150 유니버스)
-  - id: ma_cross
-    name: "MA 골든크로스"
-    long_name: "MA 5/20 골든크로스"
-    group: A
-  - id: rsi
-    name: "RSI 역추세"
-    long_name: "RSI(14) < 30 반등"
-    group: A
-  - id: volume_breakout
-    name: "거래량 돌파"
-    long_name: "거래량·가격 동시 돌파"
-    group: A
-  - id: momentum
-    name: "모멘텀"
-    long_name: "20일 수익률 상위"
-    group: A
-  # Group B — 포팅한 룰 (SEPA·CANSLIM 등 복잡 조건)
-  - id: canslim
-    name: "CANSLIM"
-    long_name: "CANSLIM (N·S·L·M)"
+  # 사용자 지시 (2026-12-29): "테스타 중심으로 진행 · 코너즈 너무 자주 매매해서 제외 · 당분간 testa만"
+  # 아래 1개 전략만 활성. 나머지 9개는 당분간 비활성 (코드 유지 — 추후 재활성 가능)
+  - id: testa
+    name: "테스타 눌림목"
+    long_name: "테스타 5/25/75 눌림목 (손익비 1:3)"
     group: B
-  - id: sepa
-    name: "SEPA"
-    long_name: "Minervini SEPA / VCP"
-    group: B
-  - id: darvas
-    name: "달바스 박스"
-    long_name: "Darvas Box 돌파"
-    group: B
-  - id: connors
-    name: "연커스 RSI"
-    long_name: "Connors RSI(2) < 10"
-    group: B
-  - id: ma_golden_align
-    name: "MA 골든정렬"
-    long_name: "5/20/60/120/240 정배열"
-    group: B
-  # Group C — 레짐 기반 방향 ETF (상승→레버리지 / 하락→인버스)
-  - id: direction_etf
-    name: "방향 ETF"
-    long_name: "레짐 기반 KODEX 레버리지/인버스"
-    group: C
+  # ─ 당분간 비활성화된 전략들 ─────────────────────────────────────
+  # - id: ma_cross            # MA 5/20 골든크로스
+  # - id: rsi                 # RSI(14) < 30 반등
+  # - id: volume_breakout     # 거래량·가격 돌파
+  # - id: momentum            # 20일 수익률
+  # - id: canslim             # CANSLIM
+  # - id: sepa                # Minervini SEPA / VCP
+  # - id: darvas              # Darvas Box
+  # - id: connors             # Connors RSI(2) — 너무 자주 매매
+  # - id: ma_golden_align     # 5/20/60/120/240 정배열
+  # - id: direction_etf       # KODEX 레버리지/인버스 (레짐 기반)
 
 # 균등가중 fallback (strategy_scores.json 없을 때 사용)
 initial_score_uniform: 1.0
@@ -122,6 +95,12 @@ regime_fit:
     uptrend:        1.20
     sideways:       0.00
     downtrend:      1.50
+  testa:
+    # 테스타: 추세 종목 눌림목 매수 → 강상승장일수록 최적
+    uptrend_strong: 1.50
+    uptrend:        1.30
+    sideways:       0.70
+    downtrend:      0.20
 
 # 시장 레짐 판정 파라미터
 # 사용자 매매 철학: MA 세트 5/21/65/248/744 — 200선 대신 248선으로 레짐 판정

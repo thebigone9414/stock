@@ -178,6 +178,56 @@ def signals_ma_golden_align(x: pd.DataFrame, mkt_up: np.ndarray) -> dict:
 
 # ────────────────────────── Direction ETF (레짐 기반) ──────────────────────────
 
+def signals_testa(x: pd.DataFrame, mkt_up: np.ndarray) -> dict:
+    """테스타 눌림목 매매법 (5/25/75 이평선, 손익비 1:3)
+
+    매수:
+      - 5MA > 25MA > 75MA (정배열)
+      - 75MA 머리가 위 (10일 전보다 위)
+      - 전일 C < 5MA, 당일 C >= 5MA (5일선 위로 복귀 마감)
+    손절: 전일까지 5일 저가 (눌림 저점)
+    익절: C + 3×(C - 손절가) — 손익비 1:3
+    """
+    C_s = x["C"]
+    C = C_s.values
+    L = x["L"].values
+
+    # 5/25/75 테스타 원본 이평선 (우리 panel에 없어서 직접 계산)
+    ma5 = C_s.rolling(5, min_periods=1).mean().values
+    ma25 = C_s.rolling(25, min_periods=1).mean().values
+    ma75 = C_s.rolling(75, min_periods=1).mean().values
+
+    # 75MA 머리 위: 10일 전보다 위
+    ma75_up = ma75 > np.roll(ma75, 10)
+    ma75_up[:10] = False
+
+    align = _b(ma5 > ma25) & _b(ma25 > ma75)
+    head_up = _b(ma75_up)
+
+    prev_below = _b(np.roll(C < ma5, 1)); prev_below[0] = False
+    today_above = _b(C >= ma5)
+    recovery = prev_below & today_above
+
+    ent = align & head_up & recovery
+    ent = ent & ~_b(np.roll(ent, 1))
+
+    # 손절: 전일까지 5일 저가
+    ll5 = pd.Series(L).rolling(5, min_periods=1).min().values
+    alo = _prev(ll5)
+    # 익절: 1:3 손익비
+    ahi = 4.0 * C - 3.0 * alo
+    ahi = np.minimum(ahi, C * 1.40)  # 상한 +40%
+    ahi = np.maximum(ahi, C * 1.05)  # 하한 +5%
+
+    ex = _b(C < ma25)  # 25MA 하회 시 추세 이탈
+
+    return dict(
+        ent=ent, ex=ex, alo=alo, ahi=ahi,
+        stopk=2.0, stopcap=0.08,  # ATR 보조 손절 (최대 -8%)
+        maxhold=40,
+    )
+
+
 def signals_direction_etf_leverage(x: pd.DataFrame, mkt_up: np.ndarray, mkt_pct: np.ndarray) -> dict:
     """KODEX 레버리지: K200 > MA248 +2% 진입, -2% 이하 상태 시 청산"""
     ent = _b(mkt_pct > 0.02)
@@ -197,6 +247,7 @@ def signals_direction_etf_inverse(x: pd.DataFrame, mkt_up: np.ndarray, mkt_pct: 
 # ────────────────────────── 레지스트리 ──────────────────────────
 
 STRATEGY_SIGNALS: dict[str, Callable] = {
+    "testa":           signals_testa,
     "ma_cross":        signals_ma_cross,
     "rsi":             signals_rsi,
     "volume_breakout": signals_volume_breakout,
