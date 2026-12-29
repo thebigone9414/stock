@@ -161,13 +161,14 @@ def patterns_for(x, mkt=None):
 
 @njit(cache=True)
 def sim_trades(O,H,L,C,atr,ent,ex,alo,ahi,stopk,stopcap,maxhold,start,end,cost):
-    """진입: 신호일 i 다음날 종가. 청산: 상태 ex[j] 또는 C[j]<alo[i] 또는 C[j]>ahi[i] (종가 판정) -> j+1 시가. 손절: 장중 LO<=stop -> min(stop,O).
+    """진입: 신호일 i 다음날 시가 (사용자 cron 20시 → 다음날 시가 매수가 유일한 현실적 체결).
+       청산: 상태 ex[j] 또는 C[j]<alo[i] 또는 C[j]>ahi[i] (종가 판정) -> j+1 시가. 손절: 장중 LO<=stop -> min(stop,O).
        반환: (수익률, 신호일, 청산일, 보유일, 사유코드 0=이유소멸 1=손절 2=시간 3=데이터끝)"""
     n=end; rs=np.empty(2000); si=np.empty(2000,np.int64); xi=np.empty(2000,np.int64); hd=np.empty(2000,np.int64); wy=np.empty(2000,np.int64); k=0
     i=start
     while i<n-2 and k<2000:
         if not ent[i] or np.isnan(atr[i]) or np.isnan(C[i+1]) or np.isnan(O[i+1]): i+=1; continue
-        e=i+1; px0=C[e]
+        e=i+1; px0=O[e]  # ← 다음날 시가 (종가 C[e] 에서 변경, 2026-12-29)
         sd=stopk*atr[i]
         if stopcap>0 and sd>stopcap*C[i]: sd=stopcap*C[i]
         st=C[i]-sd
