@@ -10,6 +10,7 @@ import pandas as pd
 from loguru import logger
 
 from advisor.common import load_config, load_k200, load_panel, panel_today, universe_filter
+from advisor.datafeed import load_universe
 from advisor.strategies import STRATEGY_CHECKS
 
 
@@ -50,6 +51,7 @@ def collect_signals(
 
     snap, as_of_ts = panel_today(panel, as_of)
     snap = universe_filter(snap, cfg)
+    universe_names = load_universe()  # kosdaq150/kospi200 cache 가 네이밍의 source of truth
     logger.info(f"collect_signals: 기준일={as_of_ts.date()}  유니버스={len(snap)}종목")
 
     results: list[StrategyCandidates] = []
@@ -64,11 +66,13 @@ def collect_signals(
         except Exception as e:
             logger.exception(f"  {sid} 체크 실패: {e}")
             cands = []
-        # 종목명 보강
+        # 종목명 보강 — universe cache (kosdaq150/kospi200.json) 우선, 없으면 panel
         enriched: list[tuple[str, float, dict]] = []
         for code, score, meta in cands:
-            name = panel.loc[code, "name"].iloc[-1] if code in panel.index.get_level_values("code") else ""
-            enriched.append((code, score, {"name": name, **meta}))
+            name = universe_names.get(str(code).zfill(6))
+            if not name and code in panel.index.get_level_values("code"):
+                name = panel.loc[code, "name"].iloc[-1]
+            enriched.append((code, score, {"name": name or "", **meta}))
         sc = StrategyCandidates(
             strategy_id=sid,
             name=s["name"],
