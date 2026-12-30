@@ -1,0 +1,86 @@
+name: ohlcv 전체 재다운로드 (FDR 수정주가, 수동)
+
+# 2026-12-30: 심텍(036710) 추천가 7,530원 vs 실제 98,600원 발견.
+# 원인: 기존 pykrx 10년치 데이터가 수정주가 미반영 → 액면병합·분할 종목 전부 과거 원본 가격.
+# FDR(Naver)로 전종목 수정주가 재다운로드하여 ohlcv.csv.gz 덮어쓰기.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'dry_run (파일 저장 X, 로그만)'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: rebuild-ohlcv-fdr
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install finance-datareader loguru
+
+      - name: Rebuild ohlcv.csv.gz (FDR adjusted)
+        run: python batch/rebuild_ohlcv_fdr.py
+
+      - name: Sanity check — 심텍(036710) 가격
+        run: |
+          python -c "
+          import pandas as pd
+          df = pd.read_csv('engine_v3/stockdata/ohlcv.csv.gz', dtype={'code':str})
+          r = df[df['code']=='036710'].tail(3)
+          print('심텍(036710) 최근 3일:')
+          print(r.to_string())
+          last = r.iloc[-1]['close']
+          if last < 20000:
+              print(f'❌ 여전히 가격 이상 ({last}) — 수정주가 반영 실패')
+              exit(1)
+          print(f'✅ 수정주가 반영 OK (종가 {last:.0f}원)')
+          "
+
+      - name: Rebuild panel.pkl
+        run: |
+          python -c "
+          import sys
+          sys.path.insert(0, 'engine_v3')
+          from stock_lib import build_panel
+          build_panel(force=True)
+          print('panel.pkl rebuilt')
+          "
+
+      - name: Commit new ohlcv.csv.gz
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git config user.email "noreply@anthropic.com"
+          git config user.name  "Claude"
+          git add engine_v3/stockdata/ohlcv.csv.gz
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "data: FDR 수정주가 전면 재다운로드 (심텍 가격 이슈 치유)"
+            for i in 1 2 3; do
+              git pull --rebase origin dev && git push origin dev && break
+              echo "retry $i"; sleep 3
+            done
+          fi

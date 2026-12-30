@@ -57,16 +57,20 @@ def panel_today(panel: pd.DataFrame, as_of: Optional[date] = None) -> pd.DataFra
 
 
 def universe_filter(snap: pd.DataFrame, cfg: dict) -> pd.DataFrame:
-    """가격·거래량 하한 필터만 적용. snap은 panel_today() 결과."""
+    """가격·거래량 하한 + 블랙리스트 필터. snap은 panel_today() 결과."""
     uconf = cfg.get("universe", {})
     min_price = uconf.get("min_close_price", 0)
     min_vol = uconf.get("min_avg_volume_20d", 0)
+    blacklist = set(str(c).zfill(6) for c in uconf.get("blacklist", []))
 
     mask = (snap["C"] >= min_price) & (snap["vma20"] >= min_vol) & (snap["trd"] == True)
+    if blacklist:
+        mask = mask & (~snap.index.astype(str).str.zfill(6).isin(blacklist))
     out = snap[mask].copy()
+    bl_note = f", blacklist={len(blacklist)}" if blacklist else ""
     logger.info(
         f"universe_filter: {len(snap)} → {len(out)} "
-        f"(min_price={min_price}, min_vma20={min_vol})"
+        f"(min_price={min_price}, min_vma20={min_vol}{bl_note})"
     )
     return out
 
