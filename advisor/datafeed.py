@@ -184,11 +184,12 @@ def main(argv=None) -> int:
     if args.until:
         end = datetime.strptime(args.until, "%Y-%m-%d").date()
     else:
-        # 어제 KST
+        # 오늘 KST (장 마감 15:30 지나면 당일 종가 이미 FDR 에 들어옴).
+        # cron 20:00 KST 는 항상 장 마감 후 → 당일 포함해야 "오늘 기준" 추천.
+        # 장 시작 전 수동 트리거 시엔 당일 데이터 없어서 수집 0건으로 넘어감.
         from datetime import timezone
         now_utc = datetime.now(timezone.utc)
-        kst_today = (now_utc + timedelta(hours=9)).date()
-        end = kst_today - timedelta(days=1)
+        end = (now_utc + timedelta(hours=9)).date()
 
     if start > end:
         logger.info(f"nothing to fetch: start {start} > end {end}")
