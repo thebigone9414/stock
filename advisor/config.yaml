@@ -128,10 +128,8 @@ universe:
     - data/kosdaq150_cache.json
   min_close_price: 2000        # 2000원 미만 종목 제외
   min_avg_volume_20d: 50000    # 20일 평균 거래량 5만주 미만 제외
-  # 액면병합/분할 미반영 의심 종목 블랙리스트 (사용자 리포트 2026-12-30)
-  # Phase 3-A FDR 수정주가 전면 재빌드 후 해제
-  blacklist:
-    - "036710"   # 심텍 — ohlcv 7.2k vs 실제 98.6k (13배 차이)
+  # 블랙리스트 (필요 시) — 사용자 요청·데이터 품질 문제가 확인된 종목
+  blacklist: []
 
 data:
   ohlcv_gz: engine_v3/stockdata/ohlcv.csv.gz

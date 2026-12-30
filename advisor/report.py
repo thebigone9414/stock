@@ -56,12 +56,24 @@ def format_report(
         return "\n".join(lines)
 
     w = sel.winner
-    # 메인 추천
-    lines.append(f"🎯 {w.top1_code}  {w.top1_meta.get('name', '')}")
+    # 메인 추천 — 종목코드 강조 (동일명 지주사/사업회사 혼동 방지)
+    lines.append(f"🎯 [코드 {w.top1_code}]  {w.top1_meta.get('name', '')}")
+    lines.append(f"   ⚠ 반드시 '종목코드 {w.top1_code}' 로 매매  (동일 이름 다른 회사 주의)")
     lines.append("")
     lines.append(f"■ 선정 전략: {w.long_name} ({w.strategy_id})")
     lines.extend(_fmt_meta(w.top1_meta))
     lines.append("")
+
+    # testa 매수 직전 재확인 가이드 (복귀 다음날 깨짐 함정 방지)
+    if w.strategy_id == "testa":
+        lines.append("■ 매수 직전 재확인 (중요)")
+        lines.append("  어제 종가 기준 5MA 위로 복귀 마감 신호. 하지만 오늘 시가부터")
+        lines.append("  다시 5MA 아래로 떨어지면 신호 깨진 것 — 매수 보류 권장.")
+        lines.append("  체크:")
+        lines.append("    1) 오늘 시가 ≥ 어제 종가 (갭하락 아님)")
+        lines.append("    2) 오늘 현재가 ≥ 5MA 유지")
+        lines.append("    3) 2 가지 모두 OK 일 때만 매수")
+        lines.append("")
 
     # 전략 선정 근거
     lines.append("■ 전략 선정 근거")
