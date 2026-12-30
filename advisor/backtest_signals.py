@@ -204,9 +204,11 @@ def signals_testa(x: pd.DataFrame, mkt_up: np.ndarray) -> dict:
     align = _b(ma5 > ma25) & _b(ma25 > ma75)
     head_up = _b(ma75_up)
 
+    O = x["O"].values
     prev_below = _b(np.roll(C < ma5, 1)); prev_below[0] = False
     today_above = _b(C >= ma5)
-    recovery = prev_below & today_above
+    today_bullish = _b(C > O)           # 당일 양봉 — "힘 있는 복귀" 확인
+    recovery = prev_below & today_above & today_bullish
 
     ent = align & head_up & recovery
     ent = ent & ~_b(np.roll(ent, 1))

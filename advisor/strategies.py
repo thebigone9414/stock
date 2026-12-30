@@ -38,13 +38,15 @@ def check_testa(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFrame, as_
         ma25 = C.rolling(25, min_periods=1).mean()
         ma75 = C.rolling(75, min_periods=1).mean()
 
+        O_arr = g["O"]
         c_t = C.iloc[-1]; c_t1 = C.iloc[-2]
+        o_t = O_arr.iloc[-1]
         ma5_t = ma5.iloc[-1]; ma5_t1 = ma5.iloc[-2]
         ma25_t = ma25.iloc[-1]
         ma75_t = ma75.iloc[-1]
         ma75_t10 = ma75.iloc[-11] if len(ma75) > 10 else np.nan
 
-        if any(np.isnan(v) for v in [ma5_t, ma5_t1, ma25_t, ma75_t, ma75_t10]):
+        if any(np.isnan(v) for v in [ma5_t, ma5_t1, ma25_t, ma75_t, ma75_t10, o_t]):
             continue
         # 1) 정배열
         if not (ma5_t > ma25_t > ma75_t):
@@ -52,8 +54,8 @@ def check_testa(snap: pd.DataFrame, panel: pd.DataFrame, k200: pd.DataFrame, as_
         # 2) 75MA 머리 위
         if not (ma75_t > ma75_t10):
             continue
-        # 3) 5일선 위로 복귀 마감
-        if not (c_t1 < ma5_t1 and c_t >= ma5_t):
+        # 3) 5일선 위로 복귀 마감 + 당일 양봉 ("힘 있는 복귀" 확인)
+        if not (c_t1 < ma5_t1 and c_t >= ma5_t and c_t > o_t):
             continue
 
         # 손절가 = 전일까지 5일 저가 (눌림 저점)
